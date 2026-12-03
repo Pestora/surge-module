@@ -122,6 +122,14 @@ function hideMetrics(bytes) {
         state.changes++
         return new Uint8Array()
       }
+      // Playlist rows store compact views, separator and age as separate text runs.
+      if (endsPath(next, [50631000, 2, 51779701, 31, 1])) {
+        const label = decoder.decode(messageAt(field.data, [1]) || new Uint8Array())
+        if (/^\s*(?:[\d０-９][\d０-９,.，．]*\s*[KMB万萬亿億千]?|[•·])\s*$/i.test(label)) {
+          state.changes++
+          return new Uint8Array()
+        }
+      }
       // Native History cards use a separate compact view-count message.
       if (endsPath(next, [50630979, 23])) {
         state.changes++
@@ -562,11 +570,11 @@ function finish(output = {}) {
     const timeout = continuation && fields(continuation)?.find((field) => field.number === 1 && field.wire === 0)
     const interval = Math.min(10000, Math.max(500, timeout ? varint(continuation, timeout.start + 1)?.value || 1000 : 1000))
     $persistentStore.write(String(Date.now() + interval), "youtube-metrics-chat-next")
-    console.log(JSON.stringify({ build: "youtube-metrics-20261124a", enhance, changes: result.changes, chat: "short", interval }))
+    console.log(JSON.stringify({ build: "youtube-metrics-20261203a", enhance, changes: result.changes, chat: "short", interval }))
     $done({ ...output, body: concat([new Uint8Array([10]), encodeVarint(result.body.length), result.body]) })
     return
   }
-  console.log(JSON.stringify({ build: "youtube-metrics-20261124a", enhance, changes: result.changes }))
+  console.log(JSON.stringify({ build: "youtube-metrics-20261203a", enhance, changes: result.changes }))
   $done(result.changes ? { ...output, body: result.body } : output)
 }
 // One response handler owns both transforms; module order cannot bypass the second one.
