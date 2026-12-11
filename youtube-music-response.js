@@ -268,6 +268,7 @@ function hideMetrics(bytes) {
     const playlistCount = endsPath(path, [202672916, 16, 1, 6]) || endsPath(path, [202672916, 16, 1, 43])
     const playlistLabel = endsPath(path, [202672916, 16, 5])
     const metric = containsPath(path, [218178449, 2]) ||
+      endsPath(path, [290800601, 1, 21, 1220, 1, 2425, 2, 2419, 2, 1]) ||
       path.some((value, index) => value === 194 && [2, 3, 4, 10].includes(path[index + 1])) ||
       containsPath(path, [1017, 2, 4]) ||
       containsPath(path, [497, 2]) ||
@@ -577,11 +578,11 @@ function finish(output = {}) {
     const timeout = continuation && fields(continuation)?.find((field) => field.number === 1 && field.wire === 0)
     const interval = Math.min(10000, Math.max(500, timeout ? varint(continuation, timeout.start + 1)?.value || 1000 : 1000))
     $persistentStore.write(String(Date.now() + interval), "youtube-metrics-chat-next")
-    console.log(JSON.stringify({ build: "youtube-metrics-20261211b", enhance, changes: result.changes, chat: "short", interval }))
+    console.log(JSON.stringify({ build: "youtube-metrics-20261211c", enhance, changes: result.changes, chat: "short", interval }))
     $done({ ...output, body: concat([new Uint8Array([10]), encodeVarint(result.body.length), result.body]) })
     return
   }
-  console.log(JSON.stringify({ build: "youtube-metrics-20261211b", enhance, changes: result.changes }))
+  console.log(JSON.stringify({ build: "youtube-metrics-20261211c", enhance, changes: result.changes }))
   $done(result.changes ? { ...output, body: result.body } : output)
 }
 // One response handler owns both transforms; module order cannot bypass the second one.
