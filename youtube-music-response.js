@@ -85,10 +85,14 @@ function hideMetrics(bytes) {
       fields(service.data)?.some((parameter) => parameter.number === 2 && parameter.data &&
         decoder.decode(messageAt(parameter.data, [1]) || new Uint8Array()) === "browse_id" &&
         decoder.decode(messageAt(parameter.data, [2]) || new Uint8Array()) === "FEwhat_to_watch"))
-  function rewrite(bytes, path) {
+  function rewrite(bytes, path, fullscreenRelated = false) {
     if (path.length > 96) return bytes
     const message = fields(bytes)
     if (!message) return bytes
+    if (path.at(-1) === 168777401) {
+      const template = messageAt(bytes, [3, 172035250, 1])
+      fullscreenRelated = !!template && decoder.decode(template).startsWith("related_watch_next_end_screen.eml-")
+    }
     const chunks = message.map((field) => {
       const raw = bytes.subarray(field.start, field.end)
       // Immersive players have their own overlay, separate from ordinary watch pages.
@@ -234,14 +238,15 @@ function hideMetrics(bytes) {
         state.changes++
         return new Uint8Array()
       }
-      if (field.number === 8 && (containsPath(path, [514549827, 1, 1, 2]) || containsPath(path, [312131490, 20, 9, 1, 2, 66]) || containsPath(path, [312131490, 20, 17, 1, 1, 2, 66]) || endsPath(path, [471792238, 4, 2, 1, 1, 2, 66])) &&
+      if (field.number === 8 && (containsPath(path, [514549827, 1, 1, 2]) || containsPath(path, [312131490, 20, 9, 1, 2, 66]) || containsPath(path, [312131490, 20, 17, 1, 1, 2, 66]) || endsPath(path, [471792238, 4, 2, 1, 1, 2, 66]) ||
+        (fullscreenRelated || containsPath(path, [78882851, 3, 29209665])) && endsPath(path, [232954548, 18, 1, 2, 66])) &&
         decoder.decode(field.data).includes("youtube_outline_experimental/play_24pt")) {
         state.changes++
         return new Uint8Array()
       }
       const nested = fields(field.data)
-      const text = rewriteText(field.data, next)
-      const data = text !== field.data ? text : nested?.length ? rewrite(field.data, next) : field.data
+      const text = rewriteText(field.data, next, fullscreenRelated)
+      const data = text !== field.data ? text : nested?.length ? rewrite(field.data, next, fullscreenRelated) : field.data
       if (data === field.data) return raw
       return concat([encodeVarint(field.number * 8 + 2), encodeVarint(data.length), data])
     })
@@ -249,7 +254,7 @@ function hideMetrics(bytes) {
       chunk.every((byte, offset) => byte === bytes[message[index].start + offset]),
     ) ? bytes : concat(chunks)
   }
-  function rewriteText(bytes, path) {
+  function rewriteText(bytes, path, fullscreenRelated) {
     if (!bytes.length || bytes.length > 4096 || bytes[0] < 32) return bytes
     const text = decoder.decode(bytes)
     if (/[\u0000-\u001f\ufffd]/.test(text) || /https?:\/\/|\.eml[-|]|^[A-Za-z0-9_%=-]{40,}$/.test(text)) return bytes
@@ -275,7 +280,9 @@ function hideMetrics(bytes) {
     const metadata = containsPath(path, [514549827, 1, 1, 2]) || containsPath(path, [312131490, 20, 9, 1, 2]) ||
       containsPath(path, [312131490, 20, 17, 1, 1, 2]) || containsPath(path, [232971250, 25, 1, 2]) ||
       endsPath(path, [234662488, 1, 2, 3]) || endsPath(path, [471792238, 4, 2, 1, 1, 2, 3]) ||
-      endsPath(path, [471792238, 4, 2, 1, 1, 2, 66, 1])
+      endsPath(path, [471792238, 4, 2, 1, 1, 2, 66, 1]) ||
+      (fullscreenRelated || containsPath(path, [78882851, 3, 29209665])) &&
+        (endsPath(path, [232954548, 18, 1, 2, 3]) || endsPath(path, [232954548, 18, 1, 2, 66, 1]))
     const amount = containsPath(path, [443499987, 1, 2]) && path.at(-1) === 2
     const replaced = amount || metric && (numeric || /^\s*(?:waiting|watching(?: now)?)\s*$/i.test(text)) ? " ".repeat(text.length) : metadata ? text.replace(
       /(?<= {2})\d[\d,.]*[KMB]?\b(?= {1,3}(?:Streamed\s+|Premiered\s+)?\d+(?:mo\b|yr\b|[smhdwy]\b|\s+(?:secs?|mins?|hrs?|seconds?|minutes?|hours?|days?|weeks?|months?|years?)))/gi,
@@ -570,11 +577,11 @@ function finish(output = {}) {
     const timeout = continuation && fields(continuation)?.find((field) => field.number === 1 && field.wire === 0)
     const interval = Math.min(10000, Math.max(500, timeout ? varint(continuation, timeout.start + 1)?.value || 1000 : 1000))
     $persistentStore.write(String(Date.now() + interval), "youtube-metrics-chat-next")
-    console.log(JSON.stringify({ build: "youtube-metrics-20261203a", enhance, changes: result.changes, chat: "short", interval }))
+    console.log(JSON.stringify({ build: "youtube-metrics-20261211b", enhance, changes: result.changes, chat: "short", interval }))
     $done({ ...output, body: concat([new Uint8Array([10]), encodeVarint(result.body.length), result.body]) })
     return
   }
-  console.log(JSON.stringify({ build: "youtube-metrics-20261203a", enhance, changes: result.changes }))
+  console.log(JSON.stringify({ build: "youtube-metrics-20261211b", enhance, changes: result.changes }))
   $done(result.changes ? { ...output, body: result.body } : output)
 }
 // One response handler owns both transforms; module order cannot bypass the second one.
